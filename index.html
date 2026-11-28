@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BiblioSEAB · Biblioteca para Árbitros</title>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#11182b">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="shortcut icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="BiblioSEAB">
+
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #11182b;
+            position: fixed;
+        }
+
+        iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+            opacity: 0;
+            transition: opacity 0.6s ease-in;
+            z-index: 10;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #11182b 0%, #1b2a47 55%, #0f1830 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            transition: opacity 0.5s ease-out, visibility 0.5s;
+        }
+
+        .hidden-splash {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .splash-logo {
+            width: 120px;
+            height: auto;
+            margin-bottom: 20px;
+            border-radius: 24px;
+            animation: pulse 2s infinite;
+        }
+
+        .splash-text {
+            font-family: 'Arial', sans-serif;
+            color: #ffffff;
+            font-size: 14px;
+            letter-spacing: 2px;
+            font-weight: bold;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="splash-screen" class="splash-screen">
+        <img src="icons/icon-192.png" alt="BiblioSEAB" class="splash-logo">
+        <div class="splash-text">Cargando BiblioSEAB…</div>
+    </div>
+
+    <iframe
+        id="app-frame"
+        title="BiblioSEAB"
+        allow="autoplay; fullscreen; geolocation; microphone; camera; midi; encrypted-media; presentation; clipboard-write; picture-in-picture; web-share"
+        sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-downloads allow-presentation allow-modals">
+    </iframe>
+
+    <script>
+        // Dirección de la app de Apps Script (implementación publicada)
+        const EXEC_URL = 'https://script.google.com/macros/s/AKfycbz5WmatCafT0RFhyW6pIPkWFuhH7_-KGdqekzHRMDUh-4qDH6GB22jVGUGkRgUnPg/exec';
+
+        // Reenvía a la app SOLO los parámetros permitidos y validados:
+        // ticket (entrada desde SEAB), pago y token (vuelta de PayPal)
+        function direccionDeLaApp(busqueda) {
+            const entrada = new URLSearchParams(busqueda);
+            const salida = new URLSearchParams();
+
+            const ticket = entrada.get('ticket') || '';
+            if (/^[A-Za-z0-9_-]{20,1500}={0,2}\.[A-Za-z0-9_-]{20,100}={0,2}$/.test(ticket)) {
+                salida.set('ticket', ticket);
+            }
+
+            const pago = entrada.get('pago') || '';
+            if (pago === 'vuelta' || pago === 'cancelado') {
+                salida.set('pago', pago);
+                const token = entrada.get('token') || '';
+                if (/^[A-Za-z0-9]{10,30}$/.test(token)) salida.set('token', token);
+            }
+
+            const texto = salida.toString();
+            return texto ? EXEC_URL + '?' + texto : EXEC_URL;
+        }
+
+        const iframe = document.getElementById('app-frame');
+        const splash = document.getElementById('splash-screen');
+
+        // La dirección con ticket o pago no queda a la vista en la barra del navegador
+        const destino = direccionDeLaApp(window.location.search);
+        if (window.location.search) {
+            try { window.history.replaceState(null, '', window.location.pathname); } catch (e) {}
+        }
+
+        function mostrarApp() {
+            splash.classList.add('hidden-splash');
+            iframe.style.opacity = '1';
+        }
+
+        iframe.onload = function () { setTimeout(mostrarApp, 800); };
+        setTimeout(mostrarApp, 8000);
+        iframe.src = destino;
+
+        // Service Worker (instalación en el celular)
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').catch(console.log);
+        }
+    </script>
+</body>
+</html>
